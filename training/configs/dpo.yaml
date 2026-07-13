@@ -1,0 +1,13 @@
+# DPO on UltraFeedback preference pairs, starting from the SFT checkpoint.
+model: 125m
+tokenizer: tokenizer/tok32k.json
+init_from: checkpoints/125m_sft/sft_final.pt
+data: data/dpo/ultrafeedback_pairs.jsonl  # {"prompt": [...], "chosen": str, "rejected": str}
+out_dir: checkpoints/125m_dpo
+
+beta: 0.1
+epochs: 1
+grad_accum: 16
+lr: 5.0e-7
+warmup_steps: 50
+grad_clip: 1.0

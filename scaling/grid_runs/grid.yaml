@@ -1,0 +1,24 @@
+# Scaling grid spec: 4 sizes x 2-3 token budgets + ablations at 30m.
+train_data: data/shards/fineweb_train
+val_data: data/shards/fineweb_val
+batch_size: 16
+grad_accum: 1
+lr: 6.0e-4
+parallel: none
+wandb_project: llm-platform-scaling
+
+sizes: ["10m", "30m", "85m", "125m"]
+token_budgets:
+  # roughly 5x/20x/40x tokens-per-param around the Chinchilla-optimal 20x
+  "10m":  [200_000_000, 800_000_000]
+  "30m":  [600_000_000, 2_400_000_000]
+  "85m":  [1_700_000_000, 3_400_000_000]
+  "125m": [2_500_000_000]
+
+ablations:
+  size: "30m"
+  tokens: 600_000_000
+  variants:
+    - {pos_emb: learned}       # vs RoPE
+    - {mlp: gelu}              # vs SwiGLU (matched params by construction)
+    - {n_kv_heads_override: 8} # MHA vs GQA (8 kv heads == n_heads for 30m)

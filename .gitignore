@@ -1,0 +1,33 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Data & artifacts (large binaries never belong in git)
+data/raw/
+data/shards/
+*.bin
+*.npy
+*.safetensors
+checkpoints/
+wandb/
+runs/
+
+# Tooling
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Prep Materials
+CLAUDE.md
+GUIDE.md
+PROGRESS.md

@@ -1,0 +1,19 @@
+# 350M on FineWeb-Edu, ~7B tokens, FSDP2 (ZeRO-3) across 8xA100.
+model: 350m
+train_data: data/shards/fineweb_train
+val_data: data/shards/fineweb_val
+out_dir: checkpoints/350m
+
+batch_size: 12
+grad_accum: 4             # global batch ~= 1.57M tokens
+lr: 3.0e-4
+total_steps: 4500         # ~7B tokens
+warmup_steps: 200
+weight_decay: 0.1
+grad_clip: 1.0
+parallel: fsdp
+compile: true
+gpu: a100
+eval_every: 250
+ckpt_every: 500
+wandb_project: llm-platform

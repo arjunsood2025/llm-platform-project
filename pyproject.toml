@@ -1,0 +1,14 @@
+[project]
+name = "llm-platform"
+version = "0.1.0"
+description = "End-to-end LLM platform: from-scratch pretraining, post-training (SFT + DPO), and a paged-KV inference engine"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tokenizer", "data", "model", "training", "inference", "evals"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"

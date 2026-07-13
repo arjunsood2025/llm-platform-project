@@ -1,0 +1,31 @@
+# Core
+torch>=2.4
+numpy>=1.26
+regex>=2024.5.15        # GPT-4-style pre-tokenization pattern (\p{L} classes)
+pyyaml>=6.0
+tqdm>=4.66
+
+# Data pipeline
+datasets>=2.20          # streaming FineWeb-Edu / TinyStories / UltraChat / UltraFeedback
+xxhash>=3.4             # fast hashing for MinHash dedup
+
+# Training / experiment tracking
+wandb>=0.17
+
+# Inference server
+fastapi>=0.111
+uvicorn>=0.30
+sse-starlette>=2.1
+prometheus-client>=0.20
+
+# Evals
+lm-eval>=0.4.3          # EleutherAI lm-evaluation-harness
+scipy>=1.13             # bootstrap CIs, power-law fits
+matplotlib>=3.9
+
+# Benchmark baselines (optional; only needed for comparison tables)
+# transformers>=4.44
+# vllm>=0.5  (Linux + CUDA only)
+
+# Dev
+pytest>=8.0

@@ -1,0 +1,20 @@
+# 125M on FineWeb-Edu, ~2.5B tokens (Chinchilla-optimal is ~20 tok/param).
+# 8xA100 DDP: torchrun --nproc_per_node=8 -m training.pretrain --config <this>
+model: 125m
+train_data: data/shards/fineweb_train
+val_data: data/shards/fineweb_val
+out_dir: checkpoints/125m
+
+batch_size: 16            # per-GPU sequences of 2048 tokens
+grad_accum: 2             # global batch = 16*2048*2*8 GPUs ~= 1.05M tokens
+lr: 6.0e-4
+total_steps: 2400         # ~2.5B tokens
+warmup_steps: 100
+weight_decay: 0.1
+grad_clip: 1.0
+parallel: ddp
+compile: true
+gpu: a100
+eval_every: 200
+ckpt_every: 500
+wandb_project: llm-platform

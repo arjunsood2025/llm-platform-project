@@ -1,0 +1,23 @@
+# Pinned eval configuration — commit this file; never report numbers whose
+# config isn't reproducible from here.
+seed: 0
+tasks:
+  - name: hellaswag
+    num_fewshot: 0
+  - name: arc_easy
+    num_fewshot: 0
+  - name: arc_challenge
+    num_fewshot: 0
+  - name: piqa
+    num_fewshot: 0
+  - name: winogrande
+    num_fewshot: 0
+  - name: mmlu_high_school_computer_science   # MMLU subset; expect ~chance at <=350M
+    num_fewshot: 5
+perplexity:
+  data: data/shards/fineweb_val
+  batches: 200
+stages:  # every stage gets the identical suite (regression check)
+  - checkpoints/125m/final.pt
+  - checkpoints/125m_sft/sft_final.pt
+  - checkpoints/125m_dpo/dpo_final.pt
