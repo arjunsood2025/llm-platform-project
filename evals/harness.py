@@ -40,7 +40,7 @@ class OurLM(LM):  # type: ignore[misc]
         super().__init__()
         self.model = model.eval()
         self.tok = tokenizer
-        self.device = next(model.parameters()).device
+        self._device = next(model.parameters()).device
         self.max_len = model.cfg.max_seq_len
         self.batch_size = batch_size
 
@@ -50,10 +50,10 @@ class OurLM(LM):  # type: ignore[misc]
     def _score(self, context_ids: list[int], continuation_ids: list[int]) -> tuple[float, bool]:
         ids = (context_ids + continuation_ids)[-self.max_len:]
         n_cont = min(len(continuation_ids), len(ids) - 1)
-        x = torch.tensor([ids[:-1]], device=self.device)
+        x = torch.tensor([ids[:-1]], device=self._device)
         logits, _ = self.model(x)
         logp = F.log_softmax(logits[0, -n_cont:].float(), dim=-1)
-        targets = torch.tensor(ids[-n_cont:], device=self.device)
+        targets = torch.tensor(ids[-n_cont:], device=self._device)
         tok_logp = logp.gather(-1, targets[:, None]).squeeze(-1)
         greedy = bool((logp.argmax(-1) == targets).all())
         return float(tok_logp.sum()), greedy
@@ -84,7 +84,7 @@ class OurLM(LM):  # type: ignore[misc]
             stops = gen_kwargs.get("until", [])
             max_new = gen_kwargs.get("max_gen_toks", 128)
             ids = torch.tensor([self.tok.encode(context)[-(self.max_len - max_new):]],
-                               device=self.device)
+                               device=self._device)
             full = self.model.generate(ids, max_new_tokens=max_new, temperature=0.0,
                                        eos_id=self.tok.eot_id)
             text = self.tok.decode(full[0, ids.shape[1]:].tolist())

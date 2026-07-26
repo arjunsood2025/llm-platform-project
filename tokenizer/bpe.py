@@ -14,6 +14,7 @@ words containing pair) per merge instead of O(corpus).
 """
 from __future__ import annotations
 
+import heapq
 import json
 from collections import Counter
 from pathlib import Path
@@ -110,11 +111,31 @@ class BPETokenizer:
                 pair_counts[pair] += f
                 pair_to_words.setdefault(pair, set()).add(wi)
 
+        # Max-heap over candidate pairs (negated counts, since heapq is a
+        # min-heap), with lazy deletion: entries go stale as pair_counts
+        # changes elsewhere, so a pop is only accepted if its count still
+        # matches. This turns merge selection from an O(unique pairs) scan
+        # per merge into ~O(log n), which is what makes training tractable
+        # on a real corpus instead of just small unit-test inputs. Tie-break
+        # (highest count, then lowest (a, b)) is preserved exactly: popping
+        # (-count, a, b) from a min-heap yields highest count first, then
+        # lowest a, then lowest b, matching the old `max(..., key=...)`.
+        heap = [(-c, a, b) for (a, b), c in pair_counts.items()]
+        heapq.heapify(heap)
+
+        def push(p: tuple[int, int]) -> None:
+            c = pair_counts.get(p)
+            if c is not None:
+                heapq.heappush(heap, (-c, p[0], p[1]))
+
         for i in range(n_merges):
-            if not pair_counts:
-                break
-            pair = max(pair_counts, key=lambda p: (pair_counts[p], (-p[0], -p[1])))
-            if pair_counts[pair] < 2:
+            pair = None
+            while heap:
+                neg_c, a, b = heapq.heappop(heap)
+                if pair_counts.get((a, b)) == -neg_c:
+                    pair = (a, b)
+                    break
+            if pair is None or pair_counts[pair] < 2:
                 break  # nothing left worth merging
             new_id = 256 + i
             self.merges[pair] = new_id
@@ -132,9 +153,12 @@ class BPETokenizer:
                     if pair_counts[p] <= 0:
                         del pair_counts[p]
                         pair_to_words.pop(p, None)
+                    else:
+                        push(p)
                 for p, c in (after - before).items():
                     pair_counts[p] += c
                     pair_to_words.setdefault(p, set()).add(wi)
+                    push(p)
                 # Words that no longer contain p must be dropped lazily; a
                 # stale index entry is harmless (before-after diff is zero).
             if verbose and (i + 1) % 1000 == 0:

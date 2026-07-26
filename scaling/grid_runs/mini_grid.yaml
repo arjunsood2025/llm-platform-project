@@ -1,0 +1,31 @@
+# Mini scaling grid for Tier B (single RTX 5070, ~free) — a reduced version of
+# grid.yaml (which targets many-GPU / large budgets). Keeps the SAME structure
+# and fit pipeline, just small sizes + small token budgets so the whole sweep
+# runs in ~1-2h and still yields a valid compute-loss power law (6 points =>
+# both the L=E+A*C^-alpha compute fit and the Chinchilla L(N,D) joint fit run),
+# plus the 3 architecture ablations at a matched compute budget.
+#   python -m scaling.grid_runs.launch_grid --spec scaling/grid_runs/mini_grid.yaml
+#   python -m scaling.fit_laws
+train_data: data/shards/fineweb_train
+val_data: data/shards/fineweb_val
+batch_size: 8              # safe for 12GB across all grid sizes (up to 85m)
+grad_accum: 1
+lr: 6.0e-4
+parallel: none
+wandb_project: null        # unattended run; stdout log only
+
+sizes: ["10m", "30m", "85m"]
+token_budgets:
+  # ~4x/12x tokens-per-param spread, spanning ~1.5 orders of magnitude of
+  # compute C=6ND so the power-law fit has real range to fit against.
+  "10m":  [40_000_000, 120_000_000]
+  "30m":  [50_000_000, 150_000_000]
+  "85m":  [60_000_000, 120_000_000]
+
+ablations:
+  size: "30m"
+  tokens: 60_000_000
+  variants:
+    - {pos_emb: learned}       # vs RoPE
+    - {mlp: gelu}              # vs SwiGLU (params matched by construction)
+    - {n_kv_heads_override: 8} # MHA vs GQA (8 kv heads == n_heads at 30m)

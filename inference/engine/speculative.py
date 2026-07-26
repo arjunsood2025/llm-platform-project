@@ -111,7 +111,10 @@ def speculative_generate(
                 residual = torch.clamp(ps[i] - qs[i], min=0.0)
                 if residual.sum() <= 0:
                     residual = ps[i]
-                tok2 = int(torch.multinomial(residual.cpu() / residual.sum(), 1, generator=gen))
+                # normalize on the residual's own device, then move to CPU for
+                # multinomial (the generator lives on CPU) — dividing a .cpu()
+                # tensor by a CUDA-resident sum would mismatch devices.
+                tok2 = int(torch.multinomial((residual / residual.sum()).cpu(), 1, generator=gen))
                 out.append(tok2)
                 break
         else:

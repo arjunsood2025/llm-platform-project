@@ -1,0 +1,14 @@
+# One extra run: default-arch 30m at 60M tokens — the matched-compute BASELINE
+# the 3 ablations (learned-pos / GELU / MHA, all at 30m·60M) compare against.
+# Also serves as a 7th default-arch point for the scaling-law fit.
+train_data: data/shards/fineweb_train
+val_data: data/shards/fineweb_val
+batch_size: 8
+grad_accum: 1
+lr: 6.0e-4
+parallel: none
+wandb_project: null
+
+sizes: ["30m"]
+token_budgets:
+  "30m": [60_000_000]

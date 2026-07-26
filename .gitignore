@@ -6,14 +6,21 @@ build/
 dist/
 .venv/
 venv/
+.venv-wsl/
 
 # Data & artifacts (large binaries never belong in git)
 data/raw/
+data/raw_split/
+data/sft/
+data/dpo/
 data/shards/
 *.bin
 *.npy
 *.safetensors
 checkpoints/
+logs/
+scaling/grid_runs/generated/
+out_*.jsonl
 wandb/
 runs/
 

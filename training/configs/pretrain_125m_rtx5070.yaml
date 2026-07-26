@@ -1,0 +1,28 @@
+# 125M on FineWeb-Edu, ~1.26B tokens — single-GPU adaptation of pretrain_125m.yaml
+# for one RTX 5070 (12GB), per GUIDE.md §6.0.1. grad_accum is scaled 2->16 (2*8)
+# to keep tokens/step identical to the 8xA100 DDP reference (524,288/step), so
+# the LR schedule and effective batch size are unchanged from the validated
+# design — only wall-clock throughput differs. Run directly (no torchrun):
+#   python -m training.pretrain --config training/configs/pretrain_125m_rtx5070.yaml
+model: 125m
+train_data: data/shards/fineweb_train
+val_data: data/shards/fineweb_val
+out_dir: checkpoints/125m
+wandb_project: null  # disabled: run is unattended for hours, avoid an interactive
+                      # wandb-login prompt blocking it. stdout log (captured to file)
+                      # has loss/tok-s/MFU every log_every steps for the report plot.
+
+batch_size: 8             # sequences of 2048 tokens, single GPU. 16 spilled past the
+                          # 12GB VRAM into slow shared/system memory (logits tensor
+                          # 8*2048*32768 bf16 is ~1GB, doubled for backward) -> 1.4% MFU.
+grad_accum: 32             # global batch = 8*2048*32 = 524,288 tokens/step (unchanged)
+lr: 6.0e-4
+total_steps: 2400         # ~1.26B tokens
+warmup_steps: 100
+weight_decay: 0.1
+grad_clip: 1.0
+parallel: none             # single GPU, no torchrun
+compile: true
+gpu: "5070"
+eval_every: 200
+ckpt_every: 500

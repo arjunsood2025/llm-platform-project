@@ -15,6 +15,22 @@ import numpy as np
 import torch
 
 
+def _unwrap(model: torch.nn.Module) -> torch.nn.Module:
+    """Peel off DDP (`.module`) and torch.compile (`._orig_mod`) wrappers so the
+    state_dict keys are the bare model's — a compiled model otherwise prefixes
+    every key with `_orig_mod.`, which won't load into an uncompiled model."""
+    m = model.module if hasattr(model, "module") else model
+    return getattr(m, "_orig_mod", m)
+
+
+def _strip_compile_prefix(state_dict: dict[str, Any]) -> dict[str, Any]:
+    """Drop a leading `_orig_mod.` from keys of checkpoints saved from a compiled
+    model, so they load into an uncompiled one (SFT/DPO/eval). No-op otherwise."""
+    if any(k.startswith("_orig_mod.") for k in state_dict):
+        return {k.replace("_orig_mod.", "", 1): v for k, v in state_dict.items()}
+    return state_dict
+
+
 def rng_state() -> dict[str, Any]:
     state = {
         "python": random.getstate(),
@@ -44,7 +60,7 @@ def save_checkpoint(
 ) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    raw = model.module if hasattr(model, "module") else model  # unwrap DDP
+    raw = _unwrap(model)  # unwrap DDP + torch.compile -> bare-model keys
     payload = {
         "step": step,
         "model": raw.state_dict(),
@@ -67,8 +83,8 @@ def load_checkpoint(
     map_location: str = "cpu",
 ) -> dict:
     payload = torch.load(path, map_location=map_location, weights_only=False)
-    raw = model.module if hasattr(model, "module") else model
-    raw.load_state_dict(payload["model"])
+    raw = _unwrap(model)
+    raw.load_state_dict(_strip_compile_prefix(payload["model"]))
     if optimizer is not None and payload.get("optimizer"):
         optimizer.load_state_dict(payload["optimizer"])
     if dataset is not None and payload.get("dataset"):

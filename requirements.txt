@@ -22,6 +22,7 @@ prometheus-client>=0.20
 lm-eval>=0.4.3          # EleutherAI lm-evaluation-harness
 scipy>=1.13             # bootstrap CIs, power-law fits
 matplotlib>=3.9
+anthropic>=0.40         # optional: LLM-as-judge win-rate (evals/judge.py --judge anthropic)
 
 # Benchmark baselines (optional; only needed for comparison tables)
 # transformers>=4.44

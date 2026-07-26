@@ -68,7 +68,9 @@ class LLMEngine:
         self.scheduler = Scheduler(self.bm, config.max_seqs, config.max_batch_tokens,
                                    self.max_model_len)
         self.runner = ModelRunner(model, cache)
-        self.generator = torch.Generator(device="cpu").manual_seed(config.seed)
+        # generator must live on the model's device — torch.multinomial requires
+        # the generator and the probs tensor to share a device (CUDA vs CPU).
+        self.generator = torch.Generator(device=device).manual_seed(config.seed)
         self.seqs: dict[int, Sequence] = {}
 
     # ------------------------------------------------------------------- api

@@ -11,11 +11,15 @@ from __future__ import annotations
 from model.config import ModelConfig
 
 PEAK_FLOPS = {
-    # bf16 dense (no sparsity), per GPU
+    # bf16 dense (no sparsity, FP32 accumulate), per GPU
     "a100": 312e12,
     "h100": 989e12,
     "4090": 165e12,
     "l4": 121e12,
+    # RTX 5070 (Blackwell, GB205): NVIDIA publishes 988 sparse-INT8 AI TOPS;
+    # dense bf16 w/ FP32 accumulate is that figure / 8, matching the published
+    # ratio for other Blackwell/Ada parts in this table (e.g. 4090, 5090).
+    "5070": 123.5e12,
 }
 
 
