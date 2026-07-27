@@ -66,19 +66,26 @@ pairwise ranking without producing a better free-form answer. Reported as measur
 ### Inference (125M, single RTX 5070)
 | engine | out tok/s @ batch 32 | p99 TTFT @ 4 req/s | max concurrent seqs |
 |---|---|---|---|
-| naive static batching (contiguous KV) | 708 | — | 32 |
+| naive static batching (contiguous KV) | 708 | n/a | 32 |
 | **ours** (paged + continuous batching) | 323 | 2164 ms | 170 |
-| ours + int8 | 305 | — | 170 |
-| HF `generate` | not run | — | — |
-| vLLM | not run | — | — |
+| ours + int8 | 305 | not run | 170 |
+
+*n/a* — the static-batch baseline (`inference/benchmarks/baselines.py`) has no
+arrival process, so time-to-first-token under load is undefined for it; its
+concurrency figure is analytic (`max_model_len` preallocation), not measured.
+*not run* — the harness supports it (`bench_latency.py --int8`), it just wasn't
+measured on this pass.
 
 On a **static uniform batch**, naive static batching leads on raw tok/s — our
 engine trades that for **5.3× more concurrent sequences** (paged KV: 170 vs 32)
 and stable tail latency under variable streaming load (see the latency figure).
 The static-batch gap is Python-scheduler overhead + PyTorch-gather paged
 attention vs a single contiguous kernel; int8 is a **memory** win here, not a
-speed win at these batch sizes. (HF `generate` / vLLM parity harnesses not run
-on this pass — noted honestly rather than filled with borrowed numbers.)
+speed win at these batch sizes.
+
+HF `generate` and vLLM are deliberately absent from the table: wrapping the
+custom model in each framework's API is required for a fair parity run, and that
+wasn't done on this pass — left out rather than filled with borrowed numbers.
 
 ![TTFT and ITL p50/p99 latency versus request arrival rate, showing the saturation knee](reports/figures/latency.png)
 
