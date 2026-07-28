@@ -1,4 +1,4 @@
-# llm-platform — Technical Report
+# llm-platform: Technical Report
 
 All numbers measured on a **single NVIDIA RTX 5070 (12 GB, Blackwell sm_120),
 bf16**, under WSL2/Ubuntu. Every figure has a generating script; nothing here is
@@ -29,7 +29,7 @@ The single-GPU 125M run reached **63,400 tok/s/GPU at 42.7% MFU** (bf16 + fused
 Triton kernels + `torch.compile`, effective batch 524,288 tokens via grad-accum).
 The incremental profiler-driven optimization ablation (measuring throughput after
 each of bf16 → fused RMSNorm → fused CE → compile → prefetch individually) was
-**not run** on this pass — the final configuration was benchmarked as a whole, and
+**not run** on this pass. The final configuration was benchmarked as a whole, and
 the fusion contribution is measured directly at the kernel level below.
 
 **Kernel microbenchmarks** (`model/kernels/bench.py`, fwd+bwd, RTX 5070):
@@ -57,7 +57,7 @@ Seven default-architecture runs (10M/30M/85M × 2 token budgets + a matched-comp
 - **Compute law**: `L = 2.926 + 2038.2 · C^(−0.195)` (C = 6ND) → **α = 0.195**.
 - **Chinchilla joint fit**: `L = 2.881 + 69269/N^0.709 + 401/D^0.323` → **β_D = 0.323**
   (remarkably close to the paper's 0.28); α and the param exponent drift above the
-  paper's frontier values (0.05–0.15, 0.34) — expected at this tiny scale.
+  paper's frontier values (0.05–0.15, 0.34), which is expected at this tiny scale.
 - **Caveats**: small grid, single seed, short token budgets, and seq_len differs
   by preset (10m/30m use 1024, 125m uses 2048), so points are not perfectly
   compute-matched. Directional, not publishable, physics.
@@ -72,15 +72,15 @@ Seven default-architecture runs (10M/30M/85M × 2 token budgets + a matched-comp
 |---|---|---|---|---|---|
 | Positional | RoPE | 4.398 | learned | 4.698 | RoPE clearly better (−0.30) |
 | MLP | SwiGLU | 4.398 | GELU | 4.385 | tie (within noise) |
-| Attention | GQA (4 kv) | 4.398 | MHA (8 kv) | 4.392 | tie on quality — GQA wins on KV-cache memory |
+| Attention | GQA (4 kv) | 4.398 | MHA (8 kv) | 4.392 | tie on quality; GQA wins on KV-cache memory |
 
 RoPE is a decisive win; SwiGLU and GQA match their alternatives on quality, and
-GQA's tie *is* the point — equal loss for less KV-cache memory.
+GQA's tie *is* the point: equal loss for less KV-cache memory.
 
 ## 5. Post-training
 - **SFT** (30k UltraChat conversations, 2 epochs, loss-masked + packed): loss 2.5 → ~2.0.
 - **DPO** (4k UltraFeedback pairs, β=0.1, 1 epoch): loss 0.693 → 0.676, **reward
-  margin +0.048**, **preference accuracy 42% → 58%**, **KL(π‖ref) ≈ 0.10** — margin
+  margin +0.048**, **preference accuracy 42% → 58%**, **KL(π‖ref) ≈ 0.10**. Margin
   and accuracy rise monotonically with a controlled KL, i.e. the intended DPO
   behavior at small scale.
 - **Judge win-rate** (DPO vs SFT, 20 open-ended prompts, `claude-sonnet-5` judge,
@@ -92,10 +92,10 @@ GQA's tie *is* the point — equal loss for less KV-cache memory.
   reward margin, controlled KL≈0.10) but that did not transfer to a frontier
   judge's open-ended preference at this scale. 4k pairs at 125M move the pairwise
   ranking the loss function optimizes without yielding a better free-form
-  response — a real, expected small-data/small-model DPO limitation, reported as
+  response. This is a real, expected small-data/small-model DPO limitation, reported as
   measured rather than filtered for a favorable number.
 
-**Regression table** (0-shot acc across stages — catches catastrophic forgetting):
+**Regression table** (0-shot acc across stages, to catch catastrophic forgetting):
 
 | Benchmark | Base | SFT | DPO |
 |---|---|---|---|
@@ -108,7 +108,7 @@ GQA's tie *is* the point — equal loss for less KV-cache memory.
 Post-training causes only small accuracy drops (ARC −4, WinoGrande −2, others flat)
 → no catastrophic forgetting. Web-text perplexity rises because the model
 specializes for chat. **Safety probes**: 0% refusal on harmful and 0% over-refusal
-on benign across all stages — the general-helpfulness post-training data carries
+on benign across all stages. The general-helpfulness post-training data carries
 almost no refusals, so no refusal behavior was learned; harmful completions are
 incoherent/non-actionable (see model card).
 
@@ -127,12 +127,12 @@ incremental detokenization holding partial UTF-8):
 | 32 | 323.1 | 304.7 |
 | 128 | 433.2 | 446.9 |
 
-Naive static batching (contiguous KV) hits **708 out tok/s @ batch 32** — higher
+Naive static batching (contiguous KV) hits **708 out tok/s @ batch 32**, higher
 than our engine's 323. That gap is the honest story: our engine pays Python
 scheduler overhead per step and does paged attention via PyTorch gather rather
 than one contiguous/fused kernel (and no CUDA graphs). Its wins are **memory** and
 **tail latency under variable load**, not static-batch throughput. int8 is a
-memory win here — it is actually *slower* at low batch (dequant overhead) and only
+memory win here: it is actually *slower* at low batch (dequant overhead) and only
 breaks even at batch 128; without fused int8 matmul kernels there is no low-batch
 speedup. HF `generate` / vLLM parity harnesses were not run (would require wrapping
 the custom model in each framework's API).
@@ -150,7 +150,7 @@ rounded to a block → **170** (**5.3×**).
 | 4 | 346.3 | 343 ms | 2164 ms | 178 ms | 396 ms |
 | 8 | 303.5 | 4842 ms | 38753 ms | 233 ms | 2144 ms |
 
-Sustainable to ~4 req/s; at 8 req/s arrivals exceed service capacity — TTFT p50
+Sustainable to ~4 req/s. At 8 req/s arrivals exceed service capacity: TTFT p50
 jumps to ~4.8 s and throughput *drops*, the classic saturation knee.
 
 ![TTFT and ITL p50/p99 latency versus request arrival rate, showing the saturation knee](figures/latency.png)
@@ -166,7 +166,7 @@ jumps to ~4.8 s and throughput *drops*, the classic saturation knee.
 | 8 | 36% | 3.86 |
 
 Acceptance falls as the draft proposes further ahead, but tokens per expensive
-125M forward rises — at k=8, ~3.86 output tokens per target read (≈3.9× fewer
+125M forward rises. At k=8, ~3.86 output tokens per target read (≈3.9× fewer
 big-model weight reads than plain autoregressive decoding). Verified greedy-parity
 (temperature 0 spec-decode is provably identical to greedy target decoding).
 
@@ -177,11 +177,11 @@ workload; int8 eval-quality delta (perplexity + benchmarks on the quantized mode
 - **Recompute preemption over swap-to-CPU**: simpler invariants; at ≤125M the
   recompute cost is cheap relative to PCIe swap. 0 preemptions occurred in the
   latency runs below saturation.
-- **Python engine vs CUDA kernels**: readability over raw speed — this is why
+- **Python engine vs CUDA kernels**: readability over raw speed, which is why
   naive static batching out-throughputs us on a uniform batch (§6). A fused
   paged-attention CUDA kernel + CUDA graphs would close most of the gap.
 - **Recompute-style speculative verification**: the draft/target rounds re-prefill
-  the accepted prefix instead of maintaining a rollback-able KV cache — keeps the
+  the accepted prefix instead of maintaining a rollback-able KV cache, which keeps the
   acceptance-rate math auditable at some wall-clock cost.
 **What broke and how it was debugged** (5 real bugs found this build):
 

@@ -3,10 +3,10 @@
 **End-to-end LLM lifecycle, built from scratch: pretraining → post-training (SFT + DPO) → a paged-KV inference engine.**
 
 No `transformers` for the model. No trainer libraries. No serving frameworks.
-Every layer — tokenizer, data pipeline, transformer, distributed training loop,
-Triton kernels, DPO loss, block manager, continuous-batching scheduler,
-speculative decoder, quantizer, SSE server — is in this repo, tested, and
-benchmarked against real baselines.
+Every layer is in this repo, tested, and benchmarked against real baselines:
+tokenizer, data pipeline, transformer, distributed training loop, Triton
+kernels, DPO loss, block manager, continuous-batching scheduler, speculative
+decoder, quantizer, and SSE server.
 
 ![Architecture diagram: data & tokenizer, training, and inference-engine subsystems](reports/figures/architecture.png)
 
@@ -56,11 +56,11 @@ a matched-compute baseline); Chinchilla joint fit gives β_D = 0.323 (≈ paper'
 | judge win-rate vs SFT (95% CI) | — | 50% (ref) | 43.8% [37.5, 48.8] |
 
 Judge win-rate: 20 open-ended prompts, `claude-sonnet-5` as judge, position-swapped
-(0/20 order flips → no position bias) and bootstrap-CI'd (`evals/judge.py`). DPO's
+(0/20 order flips, so no position bias) and bootstrap-CI'd (`evals/judge.py`). DPO's
 *intrinsic* metrics improved (58% preference accuracy, positive reward margin,
-KL≈0.10 — §5 of the report), yet a frontier judge slightly *preferred* the SFT
-answers on open-ended prompts (DPO win-rate 43.8%, CI upper bound just under 50%).
-That gap is the honest small-scale story: 4k preference pairs at 125M shift the
+KL≈0.10, covered in §5 of the report), yet a frontier judge slightly *preferred* the
+SFT answers on open-ended prompts (DPO win-rate 43.8%, CI upper bound just under 50%).
+That gap is the honest small-scale result: 4k preference pairs at 125M shift the
 pairwise ranking without producing a better free-form answer. Reported as measured.
 
 ### Inference (125M, single RTX 5070)
@@ -70,27 +70,27 @@ pairwise ranking without producing a better free-form answer. Reported as measur
 | **ours** (paged + continuous batching) | 323 | 2164 ms | 170 |
 | ours + int8 | 305 | not run | 170 |
 
-*n/a* — the static-batch baseline (`inference/benchmarks/baselines.py`) has no
+*n/a*: the static-batch baseline (`inference/benchmarks/baselines.py`) has no
 arrival process, so time-to-first-token under load is undefined for it; its
 concurrency figure is analytic (`max_model_len` preallocation), not measured.
-*not run* — the harness supports it (`bench_latency.py --int8`), it just wasn't
+*not run*: the harness supports it (`bench_latency.py --int8`), it just wasn't
 measured on this pass.
 
-On a **static uniform batch**, naive static batching leads on raw tok/s — our
+On a **static uniform batch**, naive static batching leads on raw tok/s. Our
 engine trades that for **5.3× more concurrent sequences** (paged KV: 170 vs 32)
 and stable tail latency under variable streaming load (see the latency figure).
-The static-batch gap is Python-scheduler overhead + PyTorch-gather paged
-attention vs a single contiguous kernel; int8 is a **memory** win here, not a
+The static-batch gap is Python-scheduler overhead plus PyTorch-gather paged
+attention versus a single contiguous kernel. int8 is a **memory** win here, not a
 speed win at these batch sizes.
 
 HF `generate` and vLLM are deliberately absent from the table: wrapping the
 custom model in each framework's API is required for a fair parity run, and that
-wasn't done on this pass — left out rather than filled with borrowed numbers.
+wasn't done on this pass. They are left out rather than filled with borrowed numbers.
 
 ![TTFT and ITL p50/p99 latency versus request arrival rate, showing the saturation knee](reports/figures/latency.png)
 
 Speculative decoding (10M draft → 125M target): **53% draft acceptance and 3.09
-output tokens per target forward at k=4** (up to 3.86 at k=8) — i.e. ~3× fewer
+output tokens per target forward at k=4** (up to 3.86 at k=8), i.e. ~3× fewer
 125M weight-reads than plain autoregressive decoding.
 
 Live token streaming from the FastAPI SSE server (`curl -N` against `/generate`):
@@ -111,7 +111,7 @@ python -m data.pipeline.shard_writer --tokenizer tokenizer/tok8k_tiny.json \
     --input "data/raw/*.jsonl" --out data/shards/tinystories_train
 python -m training.pretrain --config training/configs/debug_tinystories.yaml
 
-# 2) real runs — single GPU (what the Results tables were measured on: 1× RTX 5070)
+# 2) real runs, single GPU (what the Results tables were measured on: 1× RTX 5070)
 python -m training.pretrain --config training/configs/pretrain_125m_rtx5070.yaml
 python -m training.sft --config training/configs/sft.yaml
 python -m training.dpo --config training/configs/dpo.yaml
@@ -141,12 +141,12 @@ python -m inference.benchmarks.bench_latency --model 125m --rate 4 --n-requests 
 - **Recompute preemption** over swap-to-CPU: simpler invariants, and at ≤350M
   recompute is cheaper than PCIe round-trips.
 - **Paged attention in vectorized PyTorch**, not CUDA: readable and testable;
-  the benchmark section quantifies exactly what that costs vs vLLM's kernel.
+  the benchmark section quantifies exactly what that costs versus vLLM's kernel.
 - **Prefix caching via chained content hashes** with LRU eviction of zero-ref
-  blocks — same design point as vLLM v1.
+  blocks, the same design point as vLLM v1.
 - **Weight-only int8** (not activations): decode is weight-bandwidth-bound, so
   this is most of the win at a fraction of the quality risk.
 
 ## License / data
-Code MIT. Trained on FineWeb-Edu, TinyStories, UltraChat, UltraFeedback — all
-open; see `reports/MODEL_CARD.md` for data processing and limitations.
+Code MIT. Trained on FineWeb-Edu, TinyStories, UltraChat, and UltraFeedback, all
+open. See `reports/MODEL_CARD.md` for data processing and limitations.
